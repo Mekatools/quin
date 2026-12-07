@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">ClassBrowser</string>
+    <string name="url_hint">Enter URL or search...</string>
+    <string name="btn_back">Back</string>
+    <string name="btn_forward">Forward</string>
+    <string name="btn_reload">Reload</string>
+    <string name="btn_go">Go</string>
+    <string name="crash_title">Previous Crash Report</string>
+    <string name="crash_subtitle">The app closed unexpectedly last time. Copy this report and share it for debugging.</string>
+    <string name="btn_copy_crash">Copy Crash</string>
+    <string name="btn_dismiss_crash">Continue to Browser</string>
+</resources>
