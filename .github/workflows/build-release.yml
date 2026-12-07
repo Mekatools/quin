@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       release_tag:
-        description: "Release tag (for example v0.1.0)"
+        description: "Release tag (for example v0.3.0)"
         required: true
-        default: "v0.1.0"
+        default: "v0.3.0"
 
 permissions:
   contents: write
@@ -60,7 +60,7 @@ jobs:
             ls -la app/build/outputs/apk/release/ || true
             exit 1
           fi
-          APK_OUT="$RUNNER_TEMP/ClassBrowser-${TAG}-universal.apk"
+          APK_OUT="$RUNNER_TEMP/Quin-${TAG}-universal.apk"
           cp "$APK_SRC" "$APK_OUT"
           echo "APK_OUT=$APK_OUT" >> "$GITHUB_ENV"
 
@@ -74,7 +74,7 @@ jobs:
             gh release upload "$TAG" "$APK_OUT" --clobber
           else
             gh release create "$TAG" "$APK_OUT" \
-              --title "ClassBrowser $TAG" \
+              --title "Quin $TAG" \
               --notes "Universal signed Android APK ($TAG)"
           fi
 
