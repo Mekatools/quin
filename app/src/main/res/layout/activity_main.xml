@@ -17,63 +17,64 @@
         android:orientation="horizontal"
         android:paddingStart="4dp"
         android:paddingTop="6dp"
-        android:paddingEnd="6dp"
+        android:paddingEnd="4dp"
         android:paddingBottom="6dp">
 
         <Button
             android:id="@+id/btnHome"
             style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="38dp"
-            android:layout_height="40dp"
+            android:layout_width="34dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/btn_home"
             android:minWidth="0dp"
             android:padding="0dp"
-            android:text="⌂"
+            android:text="Q"
             android:textColor="@color/text_primary"
-            android:textSize="18sp" />
+            android:textSize="17sp"
+            android:textStyle="bold" />
 
         <Button
             android:id="@+id/btnBack"
             style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="34dp"
-            android:layout_height="40dp"
+            android:layout_width="30dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/btn_back"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="&lt;"
             android:textColor="@color/text_primary"
-            android:textSize="17sp" />
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/btnForward"
             style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="34dp"
-            android:layout_height="40dp"
+            android:layout_width="30dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/btn_forward"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="&gt;"
             android:textColor="@color/text_primary"
-            android:textSize="17sp" />
+            android:textSize="16sp" />
 
         <Button
             android:id="@+id/btnReload"
             style="?android:attr/buttonBarButtonStyle"
-            android:layout_width="36dp"
-            android:layout_height="40dp"
+            android:layout_width="32dp"
+            android:layout_height="38dp"
             android:contentDescription="@string/btn_reload"
             android:minWidth="0dp"
             android:padding="0dp"
             android:text="↻"
             android:textColor="@color/text_primary"
-            android:textSize="17sp" />
+            android:textSize="16sp" />
 
         <EditText
             android:id="@+id/urlInput"
             android:layout_width="0dp"
-            android:layout_height="40dp"
+            android:layout_height="38dp"
             android:layout_marginStart="4dp"
-            android:layout_marginEnd="6dp"
+            android:layout_marginEnd="4dp"
             android:layout_weight="1"
             android:background="@color/bg_elevated"
             android:hint="@string/url_hint"
@@ -86,22 +87,35 @@
             android:singleLine="true"
             android:textColor="@color/text_primary"
             android:textColorHint="@color/text_secondary"
-            android:textSize="14sp" />
+            android:textSize="13sp" />
 
         <Button
             android:id="@+id/btnShield"
             style="?android:attr/buttonBarButtonStyle"
             android:layout_width="wrap_content"
-            android:layout_height="38dp"
+            android:layout_height="36dp"
+            android:layout_marginEnd="4dp"
             android:contentDescription="@string/btn_shield"
-            android:minWidth="46dp"
-            android:paddingStart="8dp"
-            android:paddingEnd="8dp"
+            android:minWidth="38dp"
+            android:paddingStart="6dp"
+            android:paddingEnd="6dp"
             android:text="🛡 0"
             android:textAllCaps="false"
             android:textColor="@color/shield_active"
-            android:textSize="13sp"
+            android:textSize="12sp"
             android:textStyle="bold" />
+
+        <Button
+            android:id="@+id/btnSettings"
+            style="?android:attr/buttonBarButtonStyle"
+            android:layout_width="34dp"
+            android:layout_height="36dp"
+            android:contentDescription="@string/btn_settings"
+            android:minWidth="0dp"
+            android:padding="0dp"
+            android:text="⚙"
+            android:textColor="@color/text_primary"
+            android:textSize="17sp" />
     </LinearLayout>
 
     <View
@@ -130,253 +144,132 @@
             android:id="@+id/webView"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
+            android:background="@color/bg_black"
             android:visibility="gone" />
 
-        <!-- Quin Custom Start Page -->
-        <ScrollView
+        <!-- Quin Branded Loading Overlay (replaces blank/white flash while loading) -->
+        <LinearLayout
+            android:id="@+id/loadingBrandOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/bg_black"
+            android:gravity="center"
+            android:orientation="vertical"
+            android:visibility="gone">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:letterSpacing="0.22"
+                android:text="QUIN"
+                android:textColor="@color/text_primary"
+                android:textSize="30sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/loadingHostText"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="8dp"
+                android:textColor="@color/text_secondary"
+                android:textSize="13sp" />
+        </LinearLayout>
+
+        <!-- Ultra-Minimal Quin Start Page -->
+        <LinearLayout
             android:id="@+id/homePanel"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
             android:background="@color/bg_black"
-            android:fillViewport="true">
+            android:gravity="center"
+            android:orientation="vertical"
+            android:padding="24dp">
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginBottom="28dp"
+                android:letterSpacing="0.24"
+                android:text="QUIN"
+                android:textColor="@color/text_primary"
+                android:textSize="42sp"
+                android:textStyle="bold" />
 
             <LinearLayout
+                android:id="@+id/homeSearchCard"
                 android:layout_width="match_parent"
                 android:layout_height="wrap_content"
-                android:gravity="center_horizontal"
-                android:orientation="vertical"
-                android:padding="20dp">
+                android:background="@color/bg_elevated"
+                android:gravity="center_vertical"
+                android:orientation="horizontal"
+                android:padding="4dp">
 
-                <TextView
+                <Button
+                    android:id="@+id/btnEnginePicker"
+                    style="?android:attr/buttonBarButtonStyle"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="24dp"
-                    android:letterSpacing="0.18"
-                    android:text="QUIN"
+                    android:layout_height="42dp"
+                    android:minWidth="0dp"
+                    android:paddingStart="10dp"
+                    android:paddingEnd="10dp"
+                    android:text="DDG ▾"
+                    android:textAllCaps="false"
                     android:textColor="@color/text_primary"
-                    android:textSize="38sp"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
 
-                <TextView
+                <EditText
+                    android:id="@+id/homeSearchInput"
+                    android:layout_width="0dp"
+                    android:layout_height="44dp"
+                    android:layout_weight="1"
+                    android:background="@android:color/transparent"
+                    android:hint="@string/url_hint"
+                    android:imeOptions="actionGo"
+                    android:importantForAutofill="no"
+                    android:inputType="textUri"
+                    android:paddingStart="8dp"
+                    android:paddingEnd="8dp"
+                    android:selectAllOnFocus="true"
+                    android:singleLine="true"
+                    android:textColor="@color/text_primary"
+                    android:textColorHint="@color/text_secondary"
+                    android:textSize="15sp" />
+
+                <Button
+                    android:id="@+id/btnHomeGo"
                     android:layout_width="wrap_content"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="4dp"
-                    android:layout_marginBottom="24dp"
-                    android:text="@string/quin_tagline"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
-
-                <!-- Home Search Bar -->
-                <LinearLayout
-                    android:id="@+id/homeSearchCard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:background="@color/bg_elevated"
-                    android:gravity="center_vertical"
-                    android:orientation="horizontal"
-                    android:padding="4dp">
-
-                    <EditText
-                        android:id="@+id/homeSearchInput"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_weight="1"
-                        android:background="@android:color/transparent"
-                        android:hint="@string/url_hint"
-                        android:imeOptions="actionGo"
-                        android:importantForAutofill="no"
-                        android:inputType="textUri"
-                        android:paddingStart="12dp"
-                        android:paddingEnd="8dp"
-                        android:selectAllOnFocus="true"
-                        android:singleLine="true"
-                        android:textColor="@color/text_primary"
-                        android:textColorHint="@color/text_secondary"
-                        android:textSize="15sp" />
-
-                    <Button
-                        android:id="@+id/btnHomeGo"
-                        android:layout_width="wrap_content"
-                        android:layout_height="44dp"
-                        android:background="@color/text_primary"
-                        android:minWidth="60dp"
-                        android:text="@string/btn_go"
-                        android:textAllCaps="false"
-                        android:textColor="@color/bg_black"
-                        android:textStyle="bold" />
-                </LinearLayout>
-
-                <!-- Search Engine Selector Tray -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="18dp"
-                    android:layout_marginBottom="8dp"
-                    android:text="@string/search_tray_label"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
+                    android:layout_height="40dp"
+                    android:background="@color/text_primary"
+                    android:minWidth="52dp"
+                    android:text="@string/btn_go"
+                    android:textAllCaps="false"
+                    android:textColor="@color/bg_black"
                     android:textStyle="bold" />
-
-                <HorizontalScrollView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:scrollbars="none">
-
-                    <LinearLayout
-                        android:id="@+id/searchEngineTray"
-                        android:layout_width="wrap_content"
-                        android:layout_height="wrap_content"
-                        android:orientation="horizontal" />
-                </HorizontalScrollView>
-
-                <!-- Shield Status Card -->
-                <LinearLayout
-                    android:id="@+id/shieldStatusCard"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="22dp"
-                    android:background="@color/bg_surface"
-                    android:clickable="true"
-                    android:focusable="true"
-                    android:orientation="vertical"
-                    android:padding="14dp">
-
-                    <TextView
-                        android:id="@+id/homeShieldStatus"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:text="● Quin Shield Active"
-                        android:textColor="@color/shield_active"
-                        android:textSize="15sp"
-                        android:textStyle="bold" />
-
-                    <TextView
-                        android:id="@+id/homeShieldCount"
-                        android:layout_width="match_parent"
-                        android:layout_height="wrap_content"
-                        android:layout_marginTop="4dp"
-                        android:text="0 ads &amp; trackers blocked · Tap to configure"
-                        android:textColor="@color/text_secondary"
-                        android:textSize="13sp" />
-                </LinearLayout>
-
-                <!-- Quick Access Links -->
-                <TextView
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="22dp"
-                    android:layout_marginBottom="8dp"
-                    android:text="@string/quick_links_label"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="12sp"
-                    android:textStyle="bold" />
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnQuickWikipedia"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:background="@color/bg_elevated"
-                        android:text="Wikipedia"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary" />
-
-                    <Button
-                        android:id="@+id/btnQuickGoogle"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:background="@color/bg_elevated"
-                        android:text="Google"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnQuickDuckDuckGo"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:background="@color/bg_elevated"
-                        android:text="DuckDuckGo"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary" />
-
-                    <Button
-                        android:id="@+id/btnQuickBrave"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:background="@color/bg_elevated"
-                        android:text="Brave Search"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary" />
-                </LinearLayout>
-
-                <LinearLayout
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="10dp"
-                    android:orientation="horizontal">
-
-                    <Button
-                        android:id="@+id/btnQuickYouTube"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginEnd="6dp"
-                        android:layout_weight="1"
-                        android:background="@color/bg_elevated"
-                        android:text="YouTube"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary" />
-
-                    <Button
-                        android:id="@+id/btnQuickGitHub"
-                        android:layout_width="0dp"
-                        android:layout_height="48dp"
-                        android:layout_marginStart="6dp"
-                        android:layout_weight="1"
-                        android:background="@color/bg_elevated"
-                        android:text="GitHub"
-                        android:textAllCaps="false"
-                        android:textColor="@color/text_primary" />
-                </LinearLayout>
             </LinearLayout>
-        </ScrollView>
+        </LinearLayout>
 
-        <!-- Quin Shield Control Overlay -->
-        <ScrollView
-            android:id="@+id/shieldPanel"
+        <!-- Compact Brave-style Shield Popover -->
+        <FrameLayout
+            android:id="@+id/shieldOverlay"
             android:layout_width="match_parent"
             android:layout_height="match_parent"
-            android:background="#E6000000"
+            android:background="#80000000"
             android:clickable="true"
-            android:fillViewport="true"
             android:focusable="true"
-            android:padding="16dp"
+            android:padding="12dp"
             android:visibility="gone">
 
             <LinearLayout
-                android:layout_width="match_parent"
+                android:id="@+id/shieldCard"
+                android:layout_width="290dp"
                 android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
                 android:background="@color/bg_surface"
+                android:clickable="true"
+                android:focusable="true"
                 android:orientation="vertical"
-                android:padding="18dp">
+                android:padding="14dp">
 
                 <LinearLayout
                     android:layout_width="match_parent"
@@ -384,125 +277,215 @@
                     android:gravity="center_vertical"
                     android:orientation="horizontal">
 
-                    <LinearLayout
+                    <TextView
                         android:layout_width="0dp"
                         android:layout_height="wrap_content"
                         android:layout_weight="1"
-                        android:orientation="vertical">
+                        android:text="@string/shield_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
 
-                        <TextView
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:text="@string/shield_title"
-                            android:textColor="@color/text_primary"
-                            android:textSize="22sp"
-                            android:textStyle="bold" />
-
-                        <TextView
-                            android:id="@+id/shieldBadgeText"
-                            android:layout_width="wrap_content"
-                            android:layout_height="wrap_content"
-                            android:layout_marginTop="2dp"
-                            android:text="ACTIVE"
-                            android:textColor="@color/shield_active"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
-                    </LinearLayout>
+                    <TextView
+                        android:id="@+id/shieldBadgeText"
+                        android:layout_width="wrap_content"
+                        android:layout_height="wrap_content"
+                        android:layout_marginEnd="10dp"
+                        android:text="ON · 0"
+                        android:textColor="@color/shield_active"
+                        android:textSize="12sp"
+                        android:textStyle="bold" />
 
                     <Button
                         android:id="@+id/btnCloseShield"
-                        android:layout_width="wrap_content"
-                        android:layout_height="40dp"
-                        android:background="@color/text_primary"
+                        style="?android:attr/buttonBarButtonStyle"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
                         android:text="@string/btn_close"
-                        android:textAllCaps="false"
-                        android:textColor="@color/bg_black"
-                        android:textStyle="bold" />
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp" />
                 </LinearLayout>
 
-                <TextView
+                <View
                     android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
+                    android:layout_height="1dp"
                     android:layout_marginTop="8dp"
-                    android:text="@string/shield_subtitle"
-                    android:textColor="@color/text_secondary"
-                    android:textSize="13sp" />
-
-                <TextView
-                    android:id="@+id/shieldBlockedSummary"
-                    android:layout_width="match_parent"
-                    android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
-                    android:layout_marginBottom="12dp"
-                    android:background="@color/bg_elevated"
-                    android:padding="12dp"
-                    android:text="0 ads &amp; trackers blocked this session"
-                    android:textColor="@color/text_primary"
-                    android:textSize="14sp" />
+                    android:layout_marginBottom="6dp"
+                    android:background="@color/border_subtle" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchBlockTrackers"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="40dp"
                     android:text="@string/shield_block_trackers"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchHttpsOnly"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="40dp"
                     android:text="@string/shield_https_only"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchBlockScripts"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="40dp"
                     android:text="@string/shield_block_scripts"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchBlock3pCookies"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="40dp"
                     android:text="@string/shield_block_3p_cookies"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
 
                 <androidx.appcompat.widget.SwitchCompat
                     android:id="@+id/switchBlockExternal"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:minHeight="48dp"
+                    android:minHeight="40dp"
                     android:text="@string/shield_block_external"
                     android:textColor="@color/text_primary"
-                    android:textSize="15sp" />
+                    android:textSize="14sp" />
+            </LinearLayout>
+        </FrameLayout>
+
+        <!-- Compact Settings Popover -->
+        <FrameLayout
+            android:id="@+id/settingsOverlay"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="#80000000"
+            android:clickable="true"
+            android:focusable="true"
+            android:padding="12dp"
+            android:visibility="gone">
+
+            <LinearLayout
+                android:id="@+id/settingsCard"
+                android:layout_width="300dp"
+                android:layout_height="wrap_content"
+                android:layout_gravity="top|end"
+                android:background="@color/bg_surface"
+                android:clickable="true"
+                android:focusable="true"
+                android:orientation="vertical"
+                android:padding="14dp">
+
+                <LinearLayout
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:gravity="center_vertical"
+                    android:orientation="horizontal">
+
+                    <TextView
+                        android:layout_width="0dp"
+                        android:layout_height="wrap_content"
+                        android:layout_weight="1"
+                        android:text="@string/settings_title"
+                        android:textColor="@color/text_primary"
+                        android:textSize="16sp"
+                        android:textStyle="bold" />
+
+                    <Button
+                        android:id="@+id/btnCloseSettings"
+                        style="?android:attr/buttonBarButtonStyle"
+                        android:layout_width="32dp"
+                        android:layout_height="32dp"
+                        android:minWidth="0dp"
+                        android:padding="0dp"
+                        android:text="@string/btn_close"
+                        android:textColor="@color/text_secondary"
+                        android:textSize="14sp" />
+                </LinearLayout>
 
                 <View
                     android:layout_width="match_parent"
                     android:layout_height="1dp"
-                    android:layout_marginTop="14dp"
-                    android:layout_marginBottom="14dp"
+                    android:layout_marginTop="8dp"
+                    android:layout_marginBottom="10dp"
+                    android:background="@color/border_subtle" />
+
+                <Button
+                    android:id="@+id/btnSettingEngine"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:background="@color/bg_elevated"
+                    android:gravity="start|center_vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Search Engine: DuckDuckGo ▾"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <androidx.appcompat.widget.SwitchCompat
+                    android:id="@+id/switchDesktopMode"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:layout_marginTop="8dp"
+                    android:minHeight="42dp"
+                    android:text="@string/settings_desktop_mode"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <Button
+                    android:id="@+id/btnSettingZoom"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="6dp"
+                    android:background="@color/bg_elevated"
+                    android:gravity="start|center_vertical"
+                    android:paddingStart="12dp"
+                    android:paddingEnd="12dp"
+                    android:text="Page Text Size: 100% ▾"
+                    android:textAllCaps="false"
+                    android:textColor="@color/text_primary"
+                    android:textSize="14sp" />
+
+                <View
+                    android:layout_width="match_parent"
+                    android:layout_height="1dp"
+                    android:layout_marginTop="12dp"
+                    android:layout_marginBottom="12dp"
                     android:background="@color/border_subtle" />
 
                 <Button
                     android:id="@+id/btnClearData"
                     android:layout_width="match_parent"
-                    android:layout_height="46dp"
+                    android:layout_height="42dp"
                     android:background="@color/bg_elevated"
-                    android:text="@string/shield_clear_data"
+                    android:text="@string/settings_clear_data"
                     android:textAllCaps="false"
                     android:textColor="@color/shield_warning"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
+
+                <Button
+                    android:id="@+id/btnCheckUpdates"
+                    android:layout_width="match_parent"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="8dp"
+                    android:background="@color/text_primary"
+                    android:text="@string/settings_check_updates"
+                    android:textAllCaps="false"
+                    android:textColor="@color/bg_black"
+                    android:textSize="13sp"
                     android:textStyle="bold" />
             </LinearLayout>
-        </ScrollView>
+        </FrameLayout>
 
         <!-- Crash Report Overlay -->
         <LinearLayout
