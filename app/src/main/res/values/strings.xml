@@ -1,13 +1,30 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">ClassBrowser</string>
-    <string name="url_hint">Enter URL or search...</string>
+    <string name="app_name">Quin</string>
+    <string name="quin_tagline">Private · Minimal · Under Your Control</string>
+    <string name="url_hint">Search or enter URL…</string>
+    <string name="home_search_hint">Search with %1$s or type URL…</string>
+    <string name="btn_home">Home</string>
     <string name="btn_back">Back</string>
     <string name="btn_forward">Forward</string>
     <string name="btn_reload">Reload</string>
     <string name="btn_go">Go</string>
+    <string name="btn_shield">Quin Shield</string>
+    <string name="search_tray_label">Search Engine</string>
+    <string name="quick_links_label">Quick Access</string>
+
+    <string name="shield_title">Quin Shield</string>
+    <string name="shield_subtitle">You control every protection layer</string>
+    <string name="shield_block_trackers">Block Ads &amp; Trackers</string>
+    <string name="shield_https_only">HTTPS-Only Mode (Upgrade HTTP)</string>
+    <string name="shield_block_scripts">Block JavaScript</string>
+    <string name="shield_block_3p_cookies">Block Third-Party Cookies</string>
+    <string name="shield_block_external">Block External App Redirects</string>
+    <string name="shield_clear_data">Clear All Cookies, Cache &amp; History</string>
+    <string name="btn_close">Done</string>
+
     <string name="crash_title">Previous Crash Report</string>
-    <string name="crash_subtitle">The app closed unexpectedly last time. Copy this report and share it for debugging.</string>
+    <string name="crash_subtitle">Quin closed unexpectedly last time. Copy this report and share it for debugging.</string>
     <string name="btn_copy_crash">Copy Crash</string>
-    <string name="btn_dismiss_crash">Continue to Browser</string>
+    <string name="btn_dismiss_crash">Continue to Quin</string>
 </resources>
