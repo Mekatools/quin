@@ -4,7 +4,10 @@ import android.annotation.SuppressLint
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
@@ -15,27 +18,55 @@ import android.view.inputmethod.InputMethodManager
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
+import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
+import android.webkit.WebStorage
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
 import android.widget.LinearLayout
 import android.widget.ProgressBar
+import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
+    private lateinit var shield: ShieldEngine
+
+    private lateinit var btnHome: Button
     private lateinit var btnBack: Button
     private lateinit var btnForward: Button
     private lateinit var btnReload: Button
     private lateinit var urlInput: EditText
-    private lateinit var btnGo: Button
+    private lateinit var btnShield: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
+
+    private lateinit var homePanel: ScrollView
+    private lateinit var homeSearchCard: LinearLayout
+    private lateinit var homeSearchInput: EditText
+    private lateinit var btnHomeGo: Button
+    private lateinit var searchEngineTray: LinearLayout
+    private lateinit var shieldStatusCard: LinearLayout
+    private lateinit var homeShieldStatus: TextView
+    private lateinit var homeShieldCount: TextView
+
+    private lateinit var shieldPanel: ScrollView
+    private lateinit var shieldBadgeText: TextView
+    private lateinit var btnCloseShield: Button
+    private lateinit var shieldBlockedSummary: TextView
+    private lateinit var switchBlockTrackers: SwitchCompat
+    private lateinit var switchHttpsOnly: SwitchCompat
+    private lateinit var switchBlockScripts: SwitchCompat
+    private lateinit var switchBlock3pCookies: SwitchCompat
+    private lateinit var switchBlockExternal: SwitchCompat
+    private lateinit var btnClearData: Button
 
     private lateinit var crashPanel: LinearLayout
     private lateinit var crashText: TextView
@@ -43,35 +74,117 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnDismissCrash: Button
 
     private var isPageLoading = false
+    private var isOnHome = true
+    private var hasLoadedAnyPage = false
+
+    @Volatile
+    private var currentPageHost: String? = null
+    private var lastHttpBounceHost: String? = null
+    private var lastHttpBounceTimeMs: Long = 0L
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
+        shield = ShieldEngine(this)
+
+        bindViews()
+        styleMinimalSurfaces()
+        setupCrashPanelIfNeeded()
+        setupWebView()
+        setupControls()
+        setupHomePanel()
+        setupShieldPanel()
+        setupBackNavigation()
+
+        if (savedInstanceState != null) {
+            isOnHome = savedInstanceState.getBoolean(STATE_IS_ON_HOME, true)
+            hasLoadedAnyPage = savedInstanceState.getBoolean(STATE_HAS_LOADED, false)
+            if (hasLoadedAnyPage) {
+                webView.restoreState(savedInstanceState)
+            }
+        }
+
+        if (isOnHome || !hasLoadedAnyPage) {
+            showHome()
+        } else {
+            showWebView()
+        }
+        updateShieldUi()
+        updateNavButtons()
+    }
+
+    private fun bindViews() {
+        btnHome = findViewById(R.id.btnHome)
         btnBack = findViewById(R.id.btnBack)
         btnForward = findViewById(R.id.btnForward)
         btnReload = findViewById(R.id.btnReload)
         urlInput = findViewById(R.id.urlInput)
-        btnGo = findViewById(R.id.btnGo)
+        btnShield = findViewById(R.id.btnShield)
         progressBar = findViewById(R.id.progressBar)
         webView = findViewById(R.id.webView)
+
+        homePanel = findViewById(R.id.homePanel)
+        homeSearchCard = findViewById(R.id.homeSearchCard)
+        homeSearchInput = findViewById(R.id.homeSearchInput)
+        btnHomeGo = findViewById(R.id.btnHomeGo)
+        searchEngineTray = findViewById(R.id.searchEngineTray)
+        shieldStatusCard = findViewById(R.id.shieldStatusCard)
+        homeShieldStatus = findViewById(R.id.homeShieldStatus)
+        homeShieldCount = findViewById(R.id.homeShieldCount)
+
+        shieldPanel = findViewById(R.id.shieldPanel)
+        shieldBadgeText = findViewById(R.id.shieldBadgeText)
+        btnCloseShield = findViewById(R.id.btnCloseShield)
+        shieldBlockedSummary = findViewById(R.id.shieldBlockedSummary)
+        switchBlockTrackers = findViewById(R.id.switchBlockTrackers)
+        switchHttpsOnly = findViewById(R.id.switchHttpsOnly)
+        switchBlockScripts = findViewById(R.id.switchBlockScripts)
+        switchBlock3pCookies = findViewById(R.id.switchBlock3pCookies)
+        switchBlockExternal = findViewById(R.id.switchBlockExternal)
+        btnClearData = findViewById(R.id.btnClearData)
 
         crashPanel = findViewById(R.id.crashPanel)
         crashText = findViewById(R.id.crashText)
         btnCopyCrash = findViewById(R.id.btnCopyCrash)
         btnDismissCrash = findViewById(R.id.btnDismissCrash)
+    }
 
-        setupCrashPanelIfNeeded()
-        setupWebView()
-        setupControls()
-        setupBackNavigation()
+    private fun styleMinimalSurfaces() {
+        val surfaceColor = ContextCompat.getColor(this, R.color.bg_surface)
+        val elevatedColor = ContextCompat.getColor(this, R.color.bg_elevated)
+        val borderColor = ContextCompat.getColor(this, R.color.border_subtle)
+        val whiteColor = ContextCompat.getColor(this, R.color.text_primary)
 
-        if (savedInstanceState != null) {
-            webView.restoreState(savedInstanceState)
-        } else {
-            webView.loadUrl(HOME_URL)
+        urlInput.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+        btnShield.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+        homeSearchCard.background = makeRoundedBox(elevatedColor, borderColor, 14f)
+        btnHomeGo.background = makeRoundedBox(whiteColor, whiteColor, 10f)
+        shieldStatusCard.background = makeRoundedBox(surfaceColor, borderColor, 14f)
+        btnCloseShield.background = makeRoundedBox(whiteColor, whiteColor, 10f)
+        btnClearData.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+
+        val quickIds = intArrayOf(
+            R.id.btnQuickWikipedia,
+            R.id.btnQuickGoogle,
+            R.id.btnQuickDuckDuckGo,
+            R.id.btnQuickBrave,
+            R.id.btnQuickYouTube,
+            R.id.btnQuickGitHub
+        )
+        for (id in quickIds) {
+            findViewById<Button>(id).background = makeRoundedBox(elevatedColor, borderColor, 12f)
         }
-        updateNavButtons()
+    }
+
+    private fun makeRoundedBox(fillColor: Int, strokeColor: Int, radiusDp: Float): GradientDrawable {
+        val density = resources.displayMetrics.density
+        return GradientDrawable().apply {
+            shape = GradientDrawable.RECTANGLE
+            cornerRadius = radiusDp * density
+            setColor(fillColor)
+            setStroke((1 * density).toInt().coerceAtLeast(1), strokeColor)
+        }
     }
 
     private fun setupCrashPanelIfNeeded() {
@@ -96,11 +209,9 @@ class MainActivity : AppCompatActivity() {
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
         val settings = webView.settings
-        settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
-        settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
         settings.setSupportZoom(true)
         settings.builtInZoomControls = true
         settings.displayZoomControls = false
@@ -111,31 +222,83 @@ class MainActivity : AppCompatActivity() {
             settings.safeBrowsingEnabled = true
         }
 
-        val cookieManager = CookieManager.getInstance()
-        cookieManager.setAcceptCookie(true)
-        cookieManager.setAcceptThirdPartyCookies(webView, false)
+        CookieManager.getInstance().setAcceptCookie(true)
+        applyShieldSettingsToWebView()
 
         webView.webViewClient = object : WebViewClient() {
+            override fun shouldInterceptRequest(
+                view: WebView,
+                request: WebResourceRequest
+            ): WebResourceResponse? {
+                val requestHost = request.url.host
+                if (shield.shouldBlockTrackerHost(requestHost, currentPageHost)) {
+                    shield.incrementBlockedCount()
+                    runOnUiThread { updateShieldUi() }
+                    return shield.emptyBlockedResponse()
+                }
+                return super.shouldInterceptRequest(view, request)
+            }
+
             override fun shouldOverrideUrlLoading(
                 view: WebView,
                 request: WebResourceRequest
             ): Boolean {
-                val scheme = request.url.scheme?.lowercase() ?: ""
-                if (scheme == "http" || scheme == "https") {
+                val uri = request.url
+                val scheme = uri.scheme?.lowercase() ?: ""
+
+                if (scheme == "http") {
+                    if (shield.httpsOnly && request.isForMainFrame) {
+                        val host = uri.host ?: ""
+                        val now = System.currentTimeMillis()
+                        val bounced = (host == lastHttpBounceHost && (now - lastHttpBounceTimeMs) < 2500L)
+                        if (bounced) {
+                            Toast.makeText(
+                                this@MainActivity,
+                                "Site doesn't support HTTPS. Turn off HTTPS-Only in Quin Shield to open HTTP.",
+                                Toast.LENGTH_LONG
+                            ).show()
+                            return true
+                        }
+                        lastHttpBounceHost = host
+                        lastHttpBounceTimeMs = now
+                        val upgraded = uri.buildUpon().scheme("https").build().toString()
+                        currentPageHost = host
+                        view.loadUrl(upgraded)
+                        return true
+                    }
                     return false
                 }
-                Toast.makeText(
-                    this@MainActivity,
-                    "Blocked external link ($scheme://)",
-                    Toast.LENGTH_SHORT
-                ).show()
+
+                if (scheme == "https") {
+                    return false
+                }
+
+                if (shield.blockExternalApps) {
+                    Toast.makeText(
+                        this@MainActivity,
+                        "Shield blocked external link ($scheme://)",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    try {
+                        startActivity(Intent(Intent.ACTION_VIEW, uri))
+                    } catch (_: Exception) {
+                        Toast.makeText(
+                            this@MainActivity,
+                            "No app found for $scheme://",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
                 return true
             }
 
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 isPageLoading = true
+                hasLoadedAnyPage = true
                 btnReload.text = "✕"
-                if (!url.isNullOrBlank() && !urlInput.hasFocus()) {
+                currentPageHost = url?.let { Uri.parse(it).host }
+                if (!isOnHome && !url.isNullOrBlank() && !urlInput.hasFocus()) {
                     urlInput.setText(url)
                 }
                 updateNavButtons()
@@ -144,7 +307,8 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView, url: String?) {
                 isPageLoading = false
                 btnReload.text = "↻"
-                if (!url.isNullOrBlank() && !urlInput.hasFocus()) {
+                currentPageHost = url?.let { Uri.parse(it).host }
+                if (!isOnHome && !url.isNullOrBlank() && !urlInput.hasFocus()) {
                     urlInput.setText(url)
                 }
                 updateNavButtons()
@@ -153,7 +317,7 @@ class MainActivity : AppCompatActivity() {
 
         webView.webChromeClient = object : WebChromeClient() {
             override fun onProgressChanged(view: WebView, newProgress: Int) {
-                if (newProgress in 1..99) {
+                if (!isOnHome && newProgress in 1..99) {
                     progressBar.visibility = View.VISIBLE
                     progressBar.progress = newProgress
                 } else {
@@ -163,20 +327,44 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    @SuppressLint("SetJavaScriptEnabled")
+    private fun applyShieldSettingsToWebView() {
+        val settings = webView.settings
+        settings.javaScriptEnabled = !shield.blockScripts
+        settings.mixedContentMode = if (shield.httpsOnly) {
+            WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        } else {
+            WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+        }
+        CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !shield.blockThirdPartyCookies)
+    }
+
     private fun setupControls() {
+        btnHome.setOnClickListener {
+            shieldPanel.visibility = View.GONE
+            showHome()
+        }
+
         btnBack.setOnClickListener {
-            if (webView.canGoBack()) {
-                webView.goBack()
+            if (!isOnHome) {
+                if (webView.canGoBack()) {
+                    webView.goBack()
+                } else {
+                    showHome()
+                }
             }
         }
 
         btnForward.setOnClickListener {
-            if (webView.canGoForward()) {
+            if (isOnHome && hasLoadedAnyPage) {
+                showWebView()
+            } else if (!isOnHome && webView.canGoForward()) {
                 webView.goForward()
             }
         }
 
         btnReload.setOnClickListener {
+            if (isOnHome) return@setOnClickListener
             if (isPageLoading) {
                 webView.stopLoading()
             } else {
@@ -184,22 +372,176 @@ class MainActivity : AppCompatActivity() {
             }
         }
 
-        btnGo.setOnClickListener {
-            loadFromInput(urlInput.text.toString())
+        btnShield.setOnClickListener {
+            if (shieldPanel.visibility == View.VISIBLE) {
+                shieldPanel.visibility = View.GONE
+            } else {
+                updateShieldUi()
+                shieldPanel.visibility = View.VISIBLE
+            }
         }
 
         urlInput.setOnEditorActionListener { _, actionId, event ->
-            val isGoKey = actionId == EditorInfo.IME_ACTION_GO ||
-                actionId == EditorInfo.IME_ACTION_DONE ||
-                actionId == EditorInfo.IME_ACTION_SEARCH ||
-                (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
-            if (isGoKey) {
+            if (isGoKey(actionId, event)) {
                 loadFromInput(urlInput.text.toString())
                 true
             } else {
                 false
             }
         }
+    }
+
+    private fun setupHomePanel() {
+        renderSearchEngineTray()
+
+        btnHomeGo.setOnClickListener {
+            loadFromInput(homeSearchInput.text.toString())
+        }
+
+        homeSearchInput.setOnEditorActionListener { _, actionId, event ->
+            if (isGoKey(actionId, event)) {
+                loadFromInput(homeSearchInput.text.toString())
+                true
+            } else {
+                false
+            }
+        }
+
+        shieldStatusCard.setOnClickListener {
+            updateShieldUi()
+            shieldPanel.visibility = View.VISIBLE
+        }
+
+        findViewById<Button>(R.id.btnQuickWikipedia).setOnClickListener { openUrl("https://en.wikipedia.org") }
+        findViewById<Button>(R.id.btnQuickGoogle).setOnClickListener { openUrl("https://www.google.com") }
+        findViewById<Button>(R.id.btnQuickDuckDuckGo).setOnClickListener { openUrl("https://duckduckgo.com") }
+        findViewById<Button>(R.id.btnQuickBrave).setOnClickListener { openUrl("https://search.brave.com") }
+        findViewById<Button>(R.id.btnQuickYouTube).setOnClickListener { openUrl("https://m.youtube.com") }
+        findViewById<Button>(R.id.btnQuickGitHub).setOnClickListener { openUrl("https://github.com") }
+    }
+
+    private fun renderSearchEngineTray() {
+        searchEngineTray.removeAllViews()
+        val selected = shield.getSelectedSearchEngine()
+        homeSearchInput.hint = getString(R.string.home_search_hint, selected.name)
+
+        val density = resources.displayMetrics.density
+        val white = ContextCompat.getColor(this, R.color.text_primary)
+        val black = ContextCompat.getColor(this, R.color.bg_black)
+        val elevated = ContextCompat.getColor(this, R.color.bg_elevated)
+        val border = ContextCompat.getColor(this, R.color.border_subtle)
+        val secondary = ContextCompat.getColor(this, R.color.text_secondary)
+
+        for (engine in ShieldEngine.SEARCH_ENGINES) {
+            val isSelected = engine.id == selected.id
+            val pill = Button(this).apply {
+                text = engine.name
+                isAllCaps = false
+                textSize = 13f
+                minHeight = 0
+                minimumHeight = 0
+                minWidth = 0
+                minimumWidth = 0
+                setPadding(
+                    (14 * density).toInt(),
+                    (8 * density).toInt(),
+                    (14 * density).toInt(),
+                    (8 * density).toInt()
+                )
+                setTextColor(if (isSelected) black else secondary)
+                background = makeRoundedBox(
+                    fillColor = if (isSelected) white else elevated,
+                    strokeColor = if (isSelected) white else border,
+                    radiusDp = 18f
+                )
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply {
+                    marginEnd = (8 * density).toInt()
+                }
+                setOnClickListener {
+                    shield.selectedSearchEngineId = engine.id
+                    renderSearchEngineTray()
+                }
+            }
+            searchEngineTray.addView(pill)
+        }
+    }
+
+    private fun setupShieldPanel() {
+        switchBlockTrackers.isChecked = shield.blockTrackers
+        switchHttpsOnly.isChecked = shield.httpsOnly
+        switchBlockScripts.isChecked = shield.blockScripts
+        switchBlock3pCookies.isChecked = shield.blockThirdPartyCookies
+        switchBlockExternal.isChecked = shield.blockExternalApps
+
+        switchBlockTrackers.setOnCheckedChangeListener { _, isChecked ->
+            shield.blockTrackers = isChecked
+            updateShieldUi()
+            if (!isOnHome) webView.reload()
+        }
+
+        switchHttpsOnly.setOnCheckedChangeListener { _, isChecked ->
+            shield.httpsOnly = isChecked
+            applyShieldSettingsToWebView()
+            updateShieldUi()
+        }
+
+        switchBlockScripts.setOnCheckedChangeListener { _, isChecked ->
+            shield.blockScripts = isChecked
+            applyShieldSettingsToWebView()
+            updateShieldUi()
+            if (!isOnHome) webView.reload()
+        }
+
+        switchBlock3pCookies.setOnCheckedChangeListener { _, isChecked ->
+            shield.blockThirdPartyCookies = isChecked
+            applyShieldSettingsToWebView()
+            updateShieldUi()
+        }
+
+        switchBlockExternal.setOnCheckedChangeListener { _, isChecked ->
+            shield.blockExternalApps = isChecked
+            updateShieldUi()
+        }
+
+        btnCloseShield.setOnClickListener {
+            shieldPanel.visibility = View.GONE
+        }
+
+        btnClearData.setOnClickListener {
+            webView.stopLoading()
+            webView.clearCache(true)
+            webView.clearHistory()
+            WebStorage.getInstance().deleteAllData()
+            CookieManager.getInstance().removeAllCookies(null)
+            CookieManager.getInstance().flush()
+            hasLoadedAnyPage = false
+            shield.resetBlockedCount()
+            shieldPanel.visibility = View.GONE
+            showHome()
+            updateShieldUi()
+            Toast.makeText(this, "All cookies, cache & history cleared", Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun updateShieldUi() {
+        val active = shield.isAnyShieldActive()
+        val count = shield.getBlockedCount()
+        val green = ContextCompat.getColor(this, R.color.shield_active)
+        val red = ContextCompat.getColor(this, R.color.shield_warning)
+
+        btnShield.text = "🛡 $count"
+        btnShield.setTextColor(if (active) green else red)
+
+        homeShieldStatus.text = if (active) "● Quin Shield Active" else "● Quin Shield Off"
+        homeShieldStatus.setTextColor(if (active) green else red)
+        homeShieldCount.text = "$count ads & trackers blocked · Tap to configure"
+
+        shieldBadgeText.text = if (active) "ACTIVE" else "ALL SHIELDS OFF"
+        shieldBadgeText.setTextColor(if (active) green else red)
+        shieldBlockedSummary.text = "$count ads & trackers blocked this session"
     }
 
     private fun setupBackNavigation() {
@@ -210,51 +552,105 @@ class MainActivity : AppCompatActivity() {
                     crashPanel.visibility = View.GONE
                     return
                 }
-                if (webView.canGoBack()) {
-                    webView.goBack()
-                } else {
-                    isEnabled = false
-                    onBackPressedDispatcher.onBackPressed()
+                if (shieldPanel.visibility == View.VISIBLE) {
+                    shieldPanel.visibility = View.GONE
+                    return
                 }
+                if (!isOnHome) {
+                    if (webView.canGoBack()) {
+                        webView.goBack()
+                    } else {
+                        showHome()
+                    }
+                    return
+                }
+                isEnabled = false
+                onBackPressedDispatcher.onBackPressed()
             }
         })
+    }
+
+    private fun isGoKey(actionId: Int, event: KeyEvent?): Boolean {
+        return actionId == EditorInfo.IME_ACTION_GO ||
+            actionId == EditorInfo.IME_ACTION_DONE ||
+            actionId == EditorInfo.IME_ACTION_SEARCH ||
+            (event != null && event.keyCode == KeyEvent.KEYCODE_ENTER && event.action == KeyEvent.ACTION_DOWN)
     }
 
     private fun loadFromInput(raw: String) {
         val trimmed = raw.trim()
         if (trimmed.isEmpty()) return
 
-        hideKeyboard()
-        webView.requestFocus()
-
+        val engine = shield.getSelectedSearchEngine()
         val targetUrl = when {
-            trimmed.startsWith("http://", ignoreCase = true) ||
-                trimmed.startsWith("https://", ignoreCase = true) -> trimmed
+            trimmed.startsWith("http://", ignoreCase = true) -> {
+                if (shield.httpsOnly) "https://${trimmed.substring(7)}" else trimmed
+            }
+            trimmed.startsWith("https://", ignoreCase = true) -> trimmed
             !trimmed.contains(" ") &&
                 (trimmed.contains(".") || trimmed.startsWith("localhost", ignoreCase = true)) ->
                 "https://$trimmed"
-            else -> "https://duckduckgo.com/?q=${Uri.encode(trimmed)}"
+            else -> "${engine.queryPrefix}${Uri.encode(trimmed)}"
         }
-        webView.loadUrl(targetUrl)
+        openUrl(targetUrl)
+    }
+
+    private fun openUrl(url: String) {
+        hideKeyboard()
+        showWebView()
+        webView.requestFocus()
+        currentPageHost = Uri.parse(url).host
+        urlInput.setText(url)
+        webView.loadUrl(url)
+    }
+
+    private fun showHome() {
+        isOnHome = true
+        homePanel.visibility = View.VISIBLE
+        webView.visibility = View.GONE
+        progressBar.visibility = View.GONE
+        urlInput.setText("")
+        homeSearchInput.setText("")
+        updateNavButtons()
+    }
+
+    private fun showWebView() {
+        isOnHome = false
+        homePanel.visibility = View.GONE
+        webView.visibility = View.VISIBLE
+        if (!webView.url.isNullOrBlank()) {
+            urlInput.setText(webView.url)
+        }
+        updateNavButtons()
     }
 
     private fun updateNavButtons() {
-        val canBack = webView.canGoBack()
-        val canForward = webView.canGoForward()
+        val canBack = !isOnHome
+        val canForward = if (isOnHome) hasLoadedAnyPage else webView.canGoForward()
+        val canReload = !isOnHome
+
         btnBack.isEnabled = canBack
-        btnBack.alpha = if (canBack) 1.0f else 0.4f
+        btnBack.alpha = if (canBack) 1.0f else 0.35f
+
         btnForward.isEnabled = canForward
-        btnForward.alpha = if (canForward) 1.0f else 0.4f
+        btnForward.alpha = if (canForward) 1.0f else 0.35f
+
+        btnReload.isEnabled = canReload
+        btnReload.alpha = if (canReload) 1.0f else 0.35f
     }
 
     private fun hideKeyboard() {
         val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as InputMethodManager
-        imm.hideSoftInputFromWindow(urlInput.windowToken, 0)
+        currentFocus?.let { imm.hideSoftInputFromWindow(it.windowToken, 0) }
     }
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
-        webView.saveState(outState)
+        outState.putBoolean(STATE_IS_ON_HOME, isOnHome)
+        outState.putBoolean(STATE_HAS_LOADED, hasLoadedAnyPage)
+        if (hasLoadedAnyPage) {
+            webView.saveState(outState)
+        }
     }
 
     override fun onDestroy() {
@@ -264,6 +660,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     companion object {
-        private const val HOME_URL = "https://duckduckgo.com"
+        private const val STATE_IS_ON_HOME = "state_is_on_home"
+        private const val STATE_HAS_LOADED = "state_has_loaded"
     }
 }
