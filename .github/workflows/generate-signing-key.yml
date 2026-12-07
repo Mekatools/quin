@@ -1,0 +1,76 @@
+name: One-Time Generate Signing Key
+
+on:
+  workflow_dispatch:
+    inputs:
+      key_alias:
+        description: "Key alias (letters/numbers only)"
+        required: true
+        default: "browserkey"
+      common_name:
+        description: "Certificate name (CN)"
+        required: true
+        default: "ClassBrowser"
+
+permissions:
+  contents: read
+
+jobs:
+  generate-key:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Set up Java 21
+        uses: actions/setup-java@v5
+        with:
+          distribution: "temurin"
+          java-version: "21"
+
+      - name: Generate PKCS12 keystore
+        env:
+          KEY_ALIAS: ${{ inputs.key_alias }}
+          COMMON_NAME: ${{ inputs.common_name }}
+        run: |
+          set -euo pipefail
+          SAFE_ALIAS="${KEY_ALIAS//[^a-zA-Z0-9_-]/}"
+          SAFE_CN="${COMMON_NAME//[,=\"\\]/}"
+          PASSWORD="$(openssl rand -hex 20)"
+
+          keytool -genkeypair \
+            -storetype PKCS12 \
+            -keystore release-keystore.p12 \
+            -storepass "$PASSWORD" \
+            -keypass "$PASSWORD" \
+            -alias "$SAFE_ALIAS" \
+            -keyalg RSA \
+            -keysize 2048 \
+            -validity 10000 \
+            -dname "CN=${SAFE_CN}, OU=Student, O=ClassProject, C=IN"
+
+          KEYSTORE_B64="$(base64 -w 0 release-keystore.p12)"
+          {
+            echo "Add these 3 Repository Secrets in GitHub:"
+            echo "Settings -> Secrets and variables -> Actions -> New repository secret"
+            echo ""
+            echo "1) Name: SIGNING_KEYSTORE_BASE64"
+            echo "Value:"
+            echo "${KEYSTORE_B64}"
+            echo ""
+            echo "2) Name: SIGNING_STORE_PASSWORD"
+            echo "Value:"
+            echo "${PASSWORD}"
+            echo ""
+            echo "3) Name: SIGNING_KEY_ALIAS"
+            echo "Value:"
+            echo "${SAFE_ALIAS}"
+            echo ""
+            echo "IMPORTANT: After saving all 3 secrets, delete this workflow run so the artifact is removed immediately."
+          } > signing-secrets.txt
+
+          rm -f release-keystore.p12
+
+      - name: Upload signing-secrets.txt (1-day retention)
+        uses: actions/upload-artifact@v7
+        with:
+          path: signing-secrets.txt
+          archive: false
+          retention-days: 1
