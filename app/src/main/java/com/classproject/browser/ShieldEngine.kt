@@ -8,6 +8,7 @@ import java.util.concurrent.atomic.AtomicInteger
 
 data class SearchEngine(
     val id: String,
+    val shortLabel: String,
     val name: String,
     val queryPrefix: String
 )
@@ -40,6 +41,14 @@ class ShieldEngine(context: Context) {
     var selectedSearchEngineId: String
         get() = prefs.getString(KEY_SEARCH_ENGINE, "duckduckgo") ?: "duckduckgo"
         set(value) = prefs.edit().putString(KEY_SEARCH_ENGINE, value).apply()
+
+    var desktopMode: Boolean
+        get() = prefs.getBoolean(KEY_DESKTOP_MODE, false)
+        set(value) = prefs.edit().putBoolean(KEY_DESKTOP_MODE, value).apply()
+
+    var textZoom: Int
+        get() = prefs.getInt(KEY_TEXT_ZOOM, 100)
+        set(value) = prefs.edit().putInt(KEY_TEXT_ZOOM, value).apply()
 
     fun getSelectedSearchEngine(): SearchEngine {
         val currentId = selectedSearchEngineId
@@ -92,14 +101,18 @@ class ShieldEngine(context: Context) {
         private const val KEY_BLOCK_3P_COOKIES = "shield_block_3p_cookies"
         private const val KEY_BLOCK_EXTERNAL = "shield_block_external"
         private const val KEY_SEARCH_ENGINE = "search_engine_id"
+        private const val KEY_DESKTOP_MODE = "setting_desktop_mode"
+        private const val KEY_TEXT_ZOOM = "setting_text_zoom"
+
+        val ZOOM_OPTIONS = listOf(85, 100, 115, 130)
 
         val SEARCH_ENGINES = listOf(
-            SearchEngine("duckduckgo", "DuckDuckGo", "https://duckduckgo.com/?q="),
-            SearchEngine("google", "Google", "https://www.google.com/search?q="),
-            SearchEngine("brave", "Brave", "https://search.brave.com/search?q="),
-            SearchEngine("startpage", "Startpage", "https://www.startpage.com/sp/search?q="),
-            SearchEngine("bing", "Bing", "https://www.bing.com/search?q="),
-            SearchEngine("wikipedia", "Wikipedia", "https://en.wikipedia.org/w/index.php?search=")
+            SearchEngine("duckduckgo", "DDG", "DuckDuckGo", "https://duckduckgo.com/?q="),
+            SearchEngine("google", "GGL", "Google", "https://www.google.com/search?q="),
+            SearchEngine("brave", "BRV", "Brave", "https://search.brave.com/search?q="),
+            SearchEngine("startpage", "STP", "Startpage", "https://www.startpage.com/sp/search?q="),
+            SearchEngine("bing", "BNG", "Bing", "https://www.bing.com/search?q="),
+            SearchEngine("wikipedia", "WIK", "Wikipedia", "https://en.wikipedia.org/w/index.php?search=")
         )
 
         private val TRACKER_DOMAINS = hashSetOf(
