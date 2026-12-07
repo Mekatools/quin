@@ -1,13 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="ic_launcher_bg">#1D4ED8</color>
-    <color name="toolbar_bg">#F8FAFC</color>
-    <color name="toolbar_border">#CBD5E1</color>
+    <color name="ic_launcher_bg">#0A0A0A</color>
+    <color name="bg_black">#000000</color>
+    <color name="bg_surface">#111111</color>
+    <color name="bg_elevated">#1A1A1A</color>
+    <color name="border_subtle">#2A2A2A</color>
+    <color name="text_primary">#FFFFFF</color>
+    <color name="text_secondary">#A1A1AA</color>
+    <color name="shield_active">#22C55E</color>
+    <color name="shield_warning">#EF4444</color>
 
-    <style name="Theme.ClassBrowser" parent="Theme.AppCompat.Light.NoActionBar">
-        <item name="colorPrimary">#1D4ED8</item>
-        <item name="colorPrimaryDark">#1E3A8A</item>
-        <item name="colorAccent">#2563EB</item>
-        <item name="android:statusBarColor">#1E3A8A</item>
+    <style name="Theme.ClassBrowser" parent="Theme.AppCompat.NoActionBar">
+        <item name="colorPrimary">#FFFFFF</item>
+        <item name="colorPrimaryDark">#000000</item>
+        <item name="colorAccent">#22C55E</item>
+        <item name="android:windowBackground">@color/bg_black</item>
+        <item name="android:statusBarColor">@color/bg_black</item>
+        <item name="android:navigationBarColor">@color/bg_black</item>
     </style>
 </resources>
