@@ -11,8 +11,11 @@ android {
         applicationId = "com.classproject.browser"
         minSdk = 24
         targetSdk = 35
-        versionCode = 2
-        versionName = "0.2.0"
+        versionCode = 3
+        versionName = "0.3.0"
+
+        val githubRepo = System.getenv("GITHUB_REPOSITORY") ?: ""
+        resValue("string", "github_repo", githubRepo)
     }
 
     signingConfigs {
