@@ -11,6 +11,8 @@ import android.graphics.drawable.GradientDrawable
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.view.KeyEvent
 import android.view.View
 import android.view.inputmethod.EditorInfo
@@ -25,19 +27,22 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ProgressBar
-import android.widget.ScrollView
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.PopupMenu
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.content.ContextCompat
 
 class MainActivity : AppCompatActivity() {
 
     private lateinit var shield: ShieldEngine
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     private lateinit var btnHome: Button
     private lateinit var btnBack: Button
@@ -45,42 +50,56 @@ class MainActivity : AppCompatActivity() {
     private lateinit var btnReload: Button
     private lateinit var urlInput: EditText
     private lateinit var btnShield: Button
+    private lateinit var btnSettings: Button
     private lateinit var progressBar: ProgressBar
     private lateinit var webView: WebView
+    private lateinit var loadingBrandOverlay: LinearLayout
+    private lateinit var loadingHostText: TextView
 
-    private lateinit var homePanel: ScrollView
+    private lateinit var homePanel: LinearLayout
     private lateinit var homeSearchCard: LinearLayout
+    private lateinit var btnEnginePicker: Button
     private lateinit var homeSearchInput: EditText
     private lateinit var btnHomeGo: Button
-    private lateinit var searchEngineTray: LinearLayout
-    private lateinit var shieldStatusCard: LinearLayout
-    private lateinit var homeShieldStatus: TextView
-    private lateinit var homeShieldCount: TextView
 
-    private lateinit var shieldPanel: ScrollView
+    private lateinit var shieldOverlay: FrameLayout
+    private lateinit var shieldCard: LinearLayout
     private lateinit var shieldBadgeText: TextView
     private lateinit var btnCloseShield: Button
-    private lateinit var shieldBlockedSummary: TextView
     private lateinit var switchBlockTrackers: SwitchCompat
     private lateinit var switchHttpsOnly: SwitchCompat
     private lateinit var switchBlockScripts: SwitchCompat
     private lateinit var switchBlock3pCookies: SwitchCompat
     private lateinit var switchBlockExternal: SwitchCompat
+
+    private lateinit var settingsOverlay: FrameLayout
+    private lateinit var settingsCard: LinearLayout
+    private lateinit var btnCloseSettings: Button
+    private lateinit var btnSettingEngine: Button
+    private lateinit var switchDesktopMode: SwitchCompat
+    private lateinit var btnSettingZoom: Button
     private lateinit var btnClearData: Button
+    private lateinit var btnCheckUpdates: Button
 
     private lateinit var crashPanel: LinearLayout
     private lateinit var crashText: TextView
     private lateinit var btnCopyCrash: Button
     private lateinit var btnDismissCrash: Button
 
+    private lateinit var defaultUserAgent: String
     private var isPageLoading = false
     private var isOnHome = true
     private var hasLoadedAnyPage = false
+    private var currentFullUrl: String? = null
 
     @Volatile
     private var currentPageHost: String? = null
     private var lastHttpBounceHost: String? = null
     private var lastHttpBounceTimeMs: Long = 0L
+
+    private val hideLoadingTimeoutRunnable = Runnable {
+        loadingBrandOverlay.visibility = View.GONE
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -95,21 +114,29 @@ class MainActivity : AppCompatActivity() {
         setupControls()
         setupHomePanel()
         setupShieldPanel()
+        setupSettingsPanel()
         setupBackNavigation()
 
         if (savedInstanceState != null) {
             isOnHome = savedInstanceState.getBoolean(STATE_IS_ON_HOME, true)
             hasLoadedAnyPage = savedInstanceState.getBoolean(STATE_HAS_LOADED, false)
+            currentFullUrl = savedInstanceState.getString(STATE_FULL_URL)
             if (hasLoadedAnyPage) {
                 webView.restoreState(savedInstanceState)
             }
+        } else if (crashPanel.visibility != View.VISIBLE) {
+            checkForUpdates(manual = false)
         }
 
         if (isOnHome || !hasLoadedAnyPage) {
             showHome()
         } else {
             showWebView()
+            if (!currentFullUrl.isNullOrBlank()) {
+                urlInput.setText(formatDisplayUrl(currentFullUrl))
+            }
         }
+        updateEngineUi()
         updateShieldUi()
         updateNavButtons()
     }
@@ -121,28 +148,36 @@ class MainActivity : AppCompatActivity() {
         btnReload = findViewById(R.id.btnReload)
         urlInput = findViewById(R.id.urlInput)
         btnShield = findViewById(R.id.btnShield)
+        btnSettings = findViewById(R.id.btnSettings)
         progressBar = findViewById(R.id.progressBar)
         webView = findViewById(R.id.webView)
+        loadingBrandOverlay = findViewById(R.id.loadingBrandOverlay)
+        loadingHostText = findViewById(R.id.loadingHostText)
 
         homePanel = findViewById(R.id.homePanel)
         homeSearchCard = findViewById(R.id.homeSearchCard)
+        btnEnginePicker = findViewById(R.id.btnEnginePicker)
         homeSearchInput = findViewById(R.id.homeSearchInput)
         btnHomeGo = findViewById(R.id.btnHomeGo)
-        searchEngineTray = findViewById(R.id.searchEngineTray)
-        shieldStatusCard = findViewById(R.id.shieldStatusCard)
-        homeShieldStatus = findViewById(R.id.homeShieldStatus)
-        homeShieldCount = findViewById(R.id.homeShieldCount)
 
-        shieldPanel = findViewById(R.id.shieldPanel)
+        shieldOverlay = findViewById(R.id.shieldOverlay)
+        shieldCard = findViewById(R.id.shieldCard)
         shieldBadgeText = findViewById(R.id.shieldBadgeText)
         btnCloseShield = findViewById(R.id.btnCloseShield)
-        shieldBlockedSummary = findViewById(R.id.shieldBlockedSummary)
         switchBlockTrackers = findViewById(R.id.switchBlockTrackers)
         switchHttpsOnly = findViewById(R.id.switchHttpsOnly)
         switchBlockScripts = findViewById(R.id.switchBlockScripts)
         switchBlock3pCookies = findViewById(R.id.switchBlock3pCookies)
         switchBlockExternal = findViewById(R.id.switchBlockExternal)
+
+        settingsOverlay = findViewById(R.id.settingsOverlay)
+        settingsCard = findViewById(R.id.settingsCard)
+        btnCloseSettings = findViewById(R.id.btnCloseSettings)
+        btnSettingEngine = findViewById(R.id.btnSettingEngine)
+        switchDesktopMode = findViewById(R.id.switchDesktopMode)
+        btnSettingZoom = findViewById(R.id.btnSettingZoom)
         btnClearData = findViewById(R.id.btnClearData)
+        btnCheckUpdates = findViewById(R.id.btnCheckUpdates)
 
         crashPanel = findViewById(R.id.crashPanel)
         crashText = findViewById(R.id.crashText)
@@ -158,23 +193,17 @@ class MainActivity : AppCompatActivity() {
 
         urlInput.background = makeRoundedBox(elevatedColor, borderColor, 10f)
         btnShield.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+        btnSettings.background = makeRoundedBox(elevatedColor, borderColor, 10f)
         homeSearchCard.background = makeRoundedBox(elevatedColor, borderColor, 14f)
+        btnEnginePicker.background = makeRoundedBox(surfaceColor, borderColor, 10f)
         btnHomeGo.background = makeRoundedBox(whiteColor, whiteColor, 10f)
-        shieldStatusCard.background = makeRoundedBox(surfaceColor, borderColor, 14f)
-        btnCloseShield.background = makeRoundedBox(whiteColor, whiteColor, 10f)
-        btnClearData.background = makeRoundedBox(elevatedColor, borderColor, 10f)
 
-        val quickIds = intArrayOf(
-            R.id.btnQuickWikipedia,
-            R.id.btnQuickGoogle,
-            R.id.btnQuickDuckDuckGo,
-            R.id.btnQuickBrave,
-            R.id.btnQuickYouTube,
-            R.id.btnQuickGitHub
-        )
-        for (id in quickIds) {
-            findViewById<Button>(id).background = makeRoundedBox(elevatedColor, borderColor, 12f)
-        }
+        shieldCard.background = makeRoundedBox(surfaceColor, borderColor, 14f)
+        settingsCard.background = makeRoundedBox(surfaceColor, borderColor, 14f)
+        btnSettingEngine.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+        btnSettingZoom.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+        btnClearData.background = makeRoundedBox(elevatedColor, borderColor, 10f)
+        btnCheckUpdates.background = makeRoundedBox(whiteColor, whiteColor, 10f)
     }
 
     private fun makeRoundedBox(fillColor: Int, strokeColor: Int, radiusDp: Float): GradientDrawable {
@@ -208,7 +237,9 @@ class MainActivity : AppCompatActivity() {
 
     @SuppressLint("SetJavaScriptEnabled")
     private fun setupWebView() {
+        webView.setBackgroundColor(Color.BLACK)
         val settings = webView.settings
+        defaultUserAgent = settings.userAgentString
         settings.domStorageEnabled = true
         settings.allowFileAccess = false
         settings.allowContentAccess = false
@@ -223,7 +254,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         CookieManager.getInstance().setAcceptCookie(true)
-        applyShieldSettingsToWebView()
+        applyShieldAndBrowserSettings()
 
         webView.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(
@@ -254,7 +285,7 @@ class MainActivity : AppCompatActivity() {
                         if (bounced) {
                             Toast.makeText(
                                 this@MainActivity,
-                                "Site doesn't support HTTPS. Turn off HTTPS-Only in Quin Shield to open HTTP.",
+                                "Site lacks HTTPS. Turn off HTTPS-Only in Quin Shield to open HTTP.",
                                 Toast.LENGTH_LONG
                             ).show()
                             return true
@@ -296,20 +327,32 @@ class MainActivity : AppCompatActivity() {
             override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
                 isPageLoading = true
                 hasLoadedAnyPage = true
+                currentFullUrl = url
                 btnReload.text = "✕"
                 currentPageHost = url?.let { Uri.parse(it).host }
-                if (!isOnHome && !url.isNullOrBlank() && !urlInput.hasFocus()) {
-                    urlInput.setText(url)
+
+                if (!isOnHome) {
+                    showLoadingBrand(url)
+                    if (!urlInput.hasFocus()) {
+                        urlInput.setText(formatDisplayUrl(url))
+                    }
                 }
                 updateNavButtons()
             }
 
+            override fun onPageCommitVisible(view: WebView, url: String?) {
+                super.onPageCommitVisible(view, url)
+                hideLoadingBrand()
+            }
+
             override fun onPageFinished(view: WebView, url: String?) {
                 isPageLoading = false
+                currentFullUrl = url
                 btnReload.text = "↻"
                 currentPageHost = url?.let { Uri.parse(it).host }
-                if (!isOnHome && !url.isNullOrBlank() && !urlInput.hasFocus()) {
-                    urlInput.setText(url)
+                hideLoadingBrand()
+                if (!isOnHome && !urlInput.hasFocus()) {
+                    urlInput.setText(formatDisplayUrl(url))
                 }
                 updateNavButtons()
             }
@@ -320,15 +363,19 @@ class MainActivity : AppCompatActivity() {
                 if (!isOnHome && newProgress in 1..99) {
                     progressBar.visibility = View.VISIBLE
                     progressBar.progress = newProgress
+                    if (newProgress >= 60) {
+                        hideLoadingBrand()
+                    }
                 } else {
                     progressBar.visibility = View.GONE
+                    hideLoadingBrand()
                 }
             }
         }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
-    private fun applyShieldSettingsToWebView() {
+    private fun applyShieldAndBrowserSettings() {
         val settings = webView.settings
         settings.javaScriptEnabled = !shield.blockScripts
         settings.mixedContentMode = if (shield.httpsOnly) {
@@ -336,12 +383,15 @@ class MainActivity : AppCompatActivity() {
         } else {
             WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
         }
+        settings.userAgentString = if (shield.desktopMode) DESKTOP_USER_AGENT else defaultUserAgent
+        settings.textZoom = shield.textZoom
         CookieManager.getInstance().setAcceptThirdPartyCookies(webView, !shield.blockThirdPartyCookies)
     }
 
     private fun setupControls() {
         btnHome.setOnClickListener {
-            shieldPanel.visibility = View.GONE
+            shieldOverlay.visibility = View.GONE
+            settingsOverlay.visibility = View.GONE
             showHome()
         }
 
@@ -367,17 +417,40 @@ class MainActivity : AppCompatActivity() {
             if (isOnHome) return@setOnClickListener
             if (isPageLoading) {
                 webView.stopLoading()
+                hideLoadingBrand()
             } else {
                 webView.reload()
             }
         }
 
         btnShield.setOnClickListener {
-            if (shieldPanel.visibility == View.VISIBLE) {
-                shieldPanel.visibility = View.GONE
+            settingsOverlay.visibility = View.GONE
+            if (shieldOverlay.visibility == View.VISIBLE) {
+                shieldOverlay.visibility = View.GONE
             } else {
                 updateShieldUi()
-                shieldPanel.visibility = View.VISIBLE
+                shieldOverlay.visibility = View.VISIBLE
+            }
+        }
+
+        btnSettings.setOnClickListener {
+            shieldOverlay.visibility = View.GONE
+            if (settingsOverlay.visibility == View.VISIBLE) {
+                settingsOverlay.visibility = View.GONE
+            } else {
+                updateSettingsUi()
+                settingsOverlay.visibility = View.VISIBLE
+            }
+        }
+
+        urlInput.setOnFocusChangeListener { _, hasFocus ->
+            if (!isOnHome) {
+                if (hasFocus && !currentFullUrl.isNullOrBlank()) {
+                    urlInput.setText(currentFullUrl)
+                    urlInput.selectAll()
+                } else if (!hasFocus) {
+                    urlInput.setText(formatDisplayUrl(currentFullUrl))
+                }
             }
         }
 
@@ -392,7 +465,9 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun setupHomePanel() {
-        renderSearchEngineTray()
+        btnEnginePicker.setOnClickListener { view ->
+            showEnginePickerMenu(view)
+        }
 
         btnHomeGo.setOnClickListener {
             loadFromInput(homeSearchInput.text.toString())
@@ -406,70 +481,38 @@ class MainActivity : AppCompatActivity() {
                 false
             }
         }
-
-        shieldStatusCard.setOnClickListener {
-            updateShieldUi()
-            shieldPanel.visibility = View.VISIBLE
-        }
-
-        findViewById<Button>(R.id.btnQuickWikipedia).setOnClickListener { openUrl("https://en.wikipedia.org") }
-        findViewById<Button>(R.id.btnQuickGoogle).setOnClickListener { openUrl("https://www.google.com") }
-        findViewById<Button>(R.id.btnQuickDuckDuckGo).setOnClickListener { openUrl("https://duckduckgo.com") }
-        findViewById<Button>(R.id.btnQuickBrave).setOnClickListener { openUrl("https://search.brave.com") }
-        findViewById<Button>(R.id.btnQuickYouTube).setOnClickListener { openUrl("https://m.youtube.com") }
-        findViewById<Button>(R.id.btnQuickGitHub).setOnClickListener { openUrl("https://github.com") }
     }
 
-    private fun renderSearchEngineTray() {
-        searchEngineTray.removeAllViews()
-        val selected = shield.getSelectedSearchEngine()
-        homeSearchInput.hint = getString(R.string.home_search_hint, selected.name)
-
-        val density = resources.displayMetrics.density
-        val white = ContextCompat.getColor(this, R.color.text_primary)
-        val black = ContextCompat.getColor(this, R.color.bg_black)
-        val elevated = ContextCompat.getColor(this, R.color.bg_elevated)
-        val border = ContextCompat.getColor(this, R.color.border_subtle)
-        val secondary = ContextCompat.getColor(this, R.color.text_secondary)
-
-        for (engine in ShieldEngine.SEARCH_ENGINES) {
-            val isSelected = engine.id == selected.id
-            val pill = Button(this).apply {
-                text = engine.name
-                isAllCaps = false
-                textSize = 13f
-                minHeight = 0
-                minimumHeight = 0
-                minWidth = 0
-                minimumWidth = 0
-                setPadding(
-                    (14 * density).toInt(),
-                    (8 * density).toInt(),
-                    (14 * density).toInt(),
-                    (8 * density).toInt()
-                )
-                setTextColor(if (isSelected) black else secondary)
-                background = makeRoundedBox(
-                    fillColor = if (isSelected) white else elevated,
-                    strokeColor = if (isSelected) white else border,
-                    radiusDp = 18f
-                )
-                layoutParams = LinearLayout.LayoutParams(
-                    LinearLayout.LayoutParams.WRAP_CONTENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply {
-                    marginEnd = (8 * density).toInt()
-                }
-                setOnClickListener {
-                    shield.selectedSearchEngineId = engine.id
-                    renderSearchEngineTray()
-                }
-            }
-            searchEngineTray.addView(pill)
+    private fun showEnginePickerMenu(anchor: View) {
+        val popup = PopupMenu(this, anchor)
+        ShieldEngine.SEARCH_ENGINES.forEachIndexed { index, engine ->
+            val current = shield.selectedSearchEngineId == engine.id
+            val label = if (current) "✓ ${engine.name}" else "   ${engine.name}"
+            popup.menu.add(0, index, index, label)
         }
+        popup.setOnMenuItemClickListener { item ->
+            val chosen = ShieldEngine.SEARCH_ENGINES.getOrNull(item.itemId) ?: return@setOnMenuItemClickListener false
+            shield.selectedSearchEngineId = chosen.id
+            updateEngineUi()
+            true
+        }
+        popup.show()
+    }
+
+    private fun updateEngineUi() {
+        val engine = shield.getSelectedSearchEngine()
+        btnEnginePicker.text = "${engine.shortLabel} ▾"
+        btnSettingEngine.text = "Search Engine: ${engine.name} ▾"
     }
 
     private fun setupShieldPanel() {
+        shieldOverlay.setOnClickListener {
+            shieldOverlay.visibility = View.GONE
+        }
+        btnCloseShield.setOnClickListener {
+            shieldOverlay.visibility = View.GONE
+        }
+
         switchBlockTrackers.isChecked = shield.blockTrackers
         switchHttpsOnly.isChecked = shield.httpsOnly
         switchBlockScripts.isChecked = shield.blockScripts
@@ -484,20 +527,20 @@ class MainActivity : AppCompatActivity() {
 
         switchHttpsOnly.setOnCheckedChangeListener { _, isChecked ->
             shield.httpsOnly = isChecked
-            applyShieldSettingsToWebView()
+            applyShieldAndBrowserSettings()
             updateShieldUi()
         }
 
         switchBlockScripts.setOnCheckedChangeListener { _, isChecked ->
             shield.blockScripts = isChecked
-            applyShieldSettingsToWebView()
+            applyShieldAndBrowserSettings()
             updateShieldUi()
             if (!isOnHome) webView.reload()
         }
 
         switchBlock3pCookies.setOnCheckedChangeListener { _, isChecked ->
             shield.blockThirdPartyCookies = isChecked
-            applyShieldSettingsToWebView()
+            applyShieldAndBrowserSettings()
             updateShieldUi()
         }
 
@@ -505,9 +548,42 @@ class MainActivity : AppCompatActivity() {
             shield.blockExternalApps = isChecked
             updateShieldUi()
         }
+    }
 
-        btnCloseShield.setOnClickListener {
-            shieldPanel.visibility = View.GONE
+    private fun setupSettingsPanel() {
+        settingsOverlay.setOnClickListener {
+            settingsOverlay.visibility = View.GONE
+        }
+        btnCloseSettings.setOnClickListener {
+            settingsOverlay.visibility = View.GONE
+        }
+
+        btnSettingEngine.setOnClickListener { view ->
+            showEnginePickerMenu(view)
+        }
+
+        switchDesktopMode.isChecked = shield.desktopMode
+        switchDesktopMode.setOnCheckedChangeListener { _, isChecked ->
+            shield.desktopMode = isChecked
+            applyShieldAndBrowserSettings()
+            if (!isOnHome) webView.reload()
+        }
+
+        btnSettingZoom.setOnClickListener { view ->
+            val popup = PopupMenu(this, view)
+            ShieldEngine.ZOOM_OPTIONS.forEachIndexed { index, zoom ->
+                val current = shield.textZoom == zoom
+                val label = if (current) "✓ $zoom%" else "   $zoom%"
+                popup.menu.add(0, index, index, label)
+            }
+            popup.setOnMenuItemClickListener { item ->
+                val chosen = ShieldEngine.ZOOM_OPTIONS.getOrNull(item.itemId) ?: return@setOnMenuItemClickListener false
+                shield.textZoom = chosen
+                applyShieldAndBrowserSettings()
+                updateSettingsUi()
+                true
+            }
+            popup.show()
         }
 
         btnClearData.setOnClickListener {
@@ -518,12 +594,28 @@ class MainActivity : AppCompatActivity() {
             CookieManager.getInstance().removeAllCookies(null)
             CookieManager.getInstance().flush()
             hasLoadedAnyPage = false
+            currentFullUrl = null
             shield.resetBlockedCount()
-            shieldPanel.visibility = View.GONE
+            settingsOverlay.visibility = View.GONE
             showHome()
             updateShieldUi()
             Toast.makeText(this, "All cookies, cache & history cleared", Toast.LENGTH_SHORT).show()
         }
+
+        btnCheckUpdates.setOnClickListener {
+            settingsOverlay.visibility = View.GONE
+            Toast.makeText(this, "Checking for updates…", Toast.LENGTH_SHORT).show()
+            checkForUpdates(manual = true)
+        }
+
+        updateSettingsUi()
+    }
+
+    private fun updateSettingsUi() {
+        updateEngineUi()
+        btnSettingZoom.text = "Page Text Size: ${shield.textZoom}% ▾"
+        val version = UpdateChecker.getCurrentVersionName(this)
+        btnCheckUpdates.text = "Check for Updates (v$version)"
     }
 
     private fun updateShieldUi() {
@@ -535,13 +627,49 @@ class MainActivity : AppCompatActivity() {
         btnShield.text = "🛡 $count"
         btnShield.setTextColor(if (active) green else red)
 
-        homeShieldStatus.text = if (active) "● Quin Shield Active" else "● Quin Shield Off"
-        homeShieldStatus.setTextColor(if (active) green else red)
-        homeShieldCount.text = "$count ads & trackers blocked · Tap to configure"
-
-        shieldBadgeText.text = if (active) "ACTIVE" else "ALL SHIELDS OFF"
+        shieldBadgeText.text = if (active) "ON · $count" else "OFF"
         shieldBadgeText.setTextColor(if (active) green else red)
-        shieldBlockedSummary.text = "$count ads & trackers blocked this session"
+    }
+
+    private fun checkForUpdates(manual: Boolean) {
+        UpdateChecker.checkLatestRelease(this) { result ->
+            if (isFinishing || isDestroyed) return@checkLatestRelease
+
+            when (result) {
+                is UpdateCheckResult.UpdateAvailable -> {
+                    AlertDialog.Builder(this)
+                        .setTitle("Update Ready (v${result.latestVersion})")
+                        .setMessage(
+                            "A new version of Quin is ready to install.\n\n" +
+                                "Installed: v${result.currentVersion}\n" +
+                                "Latest: v${result.latestVersion}"
+                        )
+                        .setPositiveButton("Download Update") { _, _ ->
+                            try {
+                                startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(result.downloadUrl)))
+                            } catch (_: Exception) {
+                                openUrl(result.downloadUrl)
+                            }
+                        }
+                        .setNegativeButton("Later", null)
+                        .show()
+                }
+                is UpdateCheckResult.UpToDate -> {
+                    if (manual) {
+                        Toast.makeText(
+                            this,
+                            "Quin v${result.currentVersion} is up to date",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                }
+                is UpdateCheckResult.Error -> {
+                    if (manual) {
+                        Toast.makeText(this, result.message, Toast.LENGTH_SHORT).show()
+                    }
+                }
+            }
+        }
     }
 
     private fun setupBackNavigation() {
@@ -552,8 +680,12 @@ class MainActivity : AppCompatActivity() {
                     crashPanel.visibility = View.GONE
                     return
                 }
-                if (shieldPanel.visibility == View.VISIBLE) {
-                    shieldPanel.visibility = View.GONE
+                if (shieldOverlay.visibility == View.VISIBLE) {
+                    shieldOverlay.visibility = View.GONE
+                    return
+                }
+                if (settingsOverlay.visibility == View.VISIBLE) {
+                    settingsOverlay.visibility = View.GONE
                     return
                 }
                 if (!isOnHome) {
@@ -597,15 +729,42 @@ class MainActivity : AppCompatActivity() {
 
     private fun openUrl(url: String) {
         hideKeyboard()
-        showWebView()
-        webView.requestFocus()
+        shieldOverlay.visibility = View.GONE
+        settingsOverlay.visibility = View.GONE
+        currentFullUrl = url
         currentPageHost = Uri.parse(url).host
-        urlInput.setText(url)
+        showWebView()
+        showLoadingBrand(url)
+        webView.requestFocus()
+        urlInput.setText(formatDisplayUrl(url))
         webView.loadUrl(url)
+    }
+
+    private fun showLoadingBrand(url: String?) {
+        loadingHostText.text = formatDisplayUrl(url)
+        loadingBrandOverlay.visibility = View.VISIBLE
+        mainHandler.removeCallbacks(hideLoadingTimeoutRunnable)
+        mainHandler.postDelayed(hideLoadingTimeoutRunnable, 3500L)
+    }
+
+    private fun hideLoadingBrand() {
+        mainHandler.removeCallbacks(hideLoadingTimeoutRunnable)
+        loadingBrandOverlay.visibility = View.GONE
+    }
+
+    private fun formatDisplayUrl(url: String?): String {
+        if (url.isNullOrBlank()) return ""
+        val host = Uri.parse(url).host
+        return if (!host.isNullOrBlank()) {
+            host.removePrefix("www.")
+        } else {
+            url
+        }
     }
 
     private fun showHome() {
         isOnHome = true
+        hideLoadingBrand()
         homePanel.visibility = View.VISIBLE
         webView.visibility = View.GONE
         progressBar.visibility = View.GONE
@@ -618,9 +777,6 @@ class MainActivity : AppCompatActivity() {
         isOnHome = false
         homePanel.visibility = View.GONE
         webView.visibility = View.VISIBLE
-        if (!webView.url.isNullOrBlank()) {
-            urlInput.setText(webView.url)
-        }
         updateNavButtons()
     }
 
@@ -648,12 +804,14 @@ class MainActivity : AppCompatActivity() {
         super.onSaveInstanceState(outState)
         outState.putBoolean(STATE_IS_ON_HOME, isOnHome)
         outState.putBoolean(STATE_HAS_LOADED, hasLoadedAnyPage)
+        outState.putString(STATE_FULL_URL, currentFullUrl)
         if (hasLoadedAnyPage) {
             webView.saveState(outState)
         }
     }
 
     override fun onDestroy() {
+        mainHandler.removeCallbacksAndMessages(null)
         webView.stopLoading()
         webView.destroy()
         super.onDestroy()
@@ -662,5 +820,8 @@ class MainActivity : AppCompatActivity() {
     companion object {
         private const val STATE_IS_ON_HOME = "state_is_on_home"
         private const val STATE_HAS_LOADED = "state_has_loaded"
+        private const val STATE_FULL_URL = "state_full_url"
+        private const val DESKTOP_USER_AGENT =
+            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
     }
 }
